@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dealership Intranet</title>
+<title>Presidential Autos</title>
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
 <meta name="robots" content="noindex,nofollow">
 <style>
 :root{--navy:#1f2352;--red:#b22234;--bg:#f4f5fa;--card:#fff;--ink:#14162b;--mute:#4d5070;--line:#cdd0e0}
@@ -41,10 +43,12 @@ table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px 6px
 td:nth-child(2){white-space:nowrap;overflow-wrap:normal}
 #out{float:right;background:transparent;color:#fff;border-color:#fff;min-height:40px;padding:4px 12px}
 form.card .go+button{margin-top:10px}
+.mark{height:52px;vertical-align:middle;margin-right:10px}
+.biglogo{display:block;width:100%;max-width:360px;margin:0 auto 8px}
 </style>
 </head>
 <body>
-<header><button id="out" type="button" hidden>Log out</button><h1>★ PDM &amp; Rockford Intranet</h1><nav id="nav" aria-label="Main"></nav></header>
+<header><button id="out" type="button" hidden>Log out</button><h1><img src="logo.png" alt="" class="mark">Presidential Autos</h1><nav id="nav" aria-label="Main"></nav></header>
 <div id="msg" role="status">Loading…</div>
 <main id="main"></main>
 <dialog id="dlg" aria-label="Edit car"></dialog>
@@ -162,7 +166,7 @@ function signedOut(text){
  if(auth.currentUser){$('#main').replaceChildren();return}
  const email=el('input',{type:'email',id:'em',autocomplete:'username',required:''}),
   pass=el('input',{type:'password',id:'pw',autocomplete:'current-password',required:''});
- const form=el('form',{class:'card'},el('h2',{},'Staff log in'),el('label',{for:'em'},'Email'),email,el('label',{for:'pw'},'Password'),pass,
+ const form=el('form',{class:'card'},el('img',{src:'logo.png',alt:'Presidential Autos, quality used cars',class:'biglogo'}),el('h2',{},'Staff log in'),el('label',{for:'em'},'Email'),email,el('label',{for:'pw'},'Password'),pass,
   el('button',{class:'go',type:'submit'},'Log in'),
   el('button',{type:'button',onclick:async()=>{
    if(!email.value)return say('Type your email first, then press Forgot password.');
