@@ -56,7 +56,7 @@ footer{text-align:center;padding:24px 16px;color:var(--mute);font-size:.95rem}
 </head>
 <body>
 <div class="shell">
-<nav aria-label="Main"><img src="logo.png" alt=""><a href="#top">Home</a><a href="#tj">Meet TJ</a><a href="#sale">Cars for sale</a><a href="#gallery" id="galnav" hidden>Gallery</a><a href="#sell">Sell us your car</a><a href="#about">About and contact</a></nav>
+<nav aria-label="Main"><img src="logo.png" alt=""><a href="#top">Home</a><a href="#tj">Meet TJ</a><a href="#sale">Cars for sale</a><a href="#gallery" id="galnav" hidden>Gallery</a><a href="#sell">Sell us your car</a><a href="#about">Contact</a></nav>
 <div class="page">
 <header class="hero" id="top"><h1>Presidential Autos</h1><img src="logo.png" alt="Presidential Autos, quality used cars"><p id="tagline"></p><div class="cta"><a href="#sale">See cars for sale</a><a href="#sell">Sell us your car</a></div></header>
 <main>
@@ -67,7 +67,7 @@ footer{text-align:center;padding:24px 16px;color:var(--mute);font-size:.95rem}
 <label for="pq">Search by maker or car</label><input id="pq" type="search"><table><tbody id="list"></tbody></table><p><button type="button" id="more" style="width:100%">Show more</button></p></section>
 <section id="sell"><h2>Sell us your car</h2><p>See roughly what we pay.</p><div class="pick" id="spick" role="group" aria-label="Dealership"></div>
 <label for="scar">Your car</label><input id="scar" list="models" autocomplete="off"><p id="offer" role="status"></p></section>
-<section id="about"><h2>About us</h2><p class="words" id="abouttext"></p><h2>Contact</h2><p class="words" id="contacttext"></p></section>
+<section id="about"><h2>Contact</h2><p class="words" id="contacttext"></p></section>
 </main>
 <footer>Presidential Autos is a FiveM roleplay business. All cars and prices are in-game.<br><a class="staff" href="staff.html">Staff</a></footer>
 </div></div>
@@ -88,7 +88,7 @@ function offer(){
  pick('#spick',dealer,n=>{dealer=n;offer()});
  const name=$('#scar').value.trim().toLowerCase(),p=lists[dealer].find(x=>x[1].toLowerCase()===name);
  $('#offer').textContent=p?`We usually pay around ${cash(Math.round(p[2]*site.pct[dealer]/100))} for a ${p[1]} at ${dealer}. The final offer is made in person.`:name?`Not on the ${dealer} list. Try the other dealership, or get in touch.`:''}
-const words=()=>{$('#tagline').textContent=site.tagline;$('#bio').textContent=site.bio;$('#abouttext').textContent=site.about;$('#contacttext').textContent=site.contact;offer()};
+const words=()=>{$('#tagline').textContent=site.tagline;$('#bio').textContent=site.bio;$('#contacttext').textContent=site.contact;offer()};
 $('#pq').oninput=()=>{shown=10;prices()};$('#more').onclick=()=>{shown+=25;prices()};$('#scar').oninput=offer;
 words();
 // Price lists load first, so they work even if Firebase cannot be reached

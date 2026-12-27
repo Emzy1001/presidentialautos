@@ -174,9 +174,9 @@ function render(){
   m.replaceChildren(el('h2',{},'Summary'),el('p',{},'All time. Legacy cars are not included. "In minus out" counts the cost of unsold cars; profit does not.'),el('div',{class:'two'},...groups.map(box)))
  }else if(view==='Website'){
   const area=(label,id,max)=>[el('label',{for:id},label),el('textarea',{id,rows:'4',maxlength:max},site[id]||'')];
-  const pf=el('form',{class:'card'},el('h2',{},'Words on the public page'),...area('Front page welcome line','tagline','160'),...area("TJ's bio",'bio','1500'),...area('About us','about','600'),...area('How to reach us','contact','600'),el('button',{class:'go',type:'submit'},'Update words'));
+  const pf=el('form',{class:'card'},el('h2',{},'Words on the public page'),...area('Front page welcome line','tagline','160'),...area("TJ's bio",'bio','1500'),...area('How to reach us','contact','600'),el('button',{class:'go',type:'submit'},'Update words'));
   pf.onsubmit=async e=>{e.preventDefault();if(!inStaff)return say('Log in first.');
-   const v={pct};for(const k of['tagline','bio','about','contact'])v[k]=pf.querySelector('#'+k).value.trim();
+   const v={pct};for(const k of['tagline','bio','contact'])v[k]=pf.querySelector('#'+k).value.trim();
    try{await setDoc(doc(db,'public','site'),v);site=v;say('Public page updated.')}catch(x){say('That did not save. Check the Firestore rules are published.')}};
   m.replaceChildren(pf,el('h2',{},'Photos'),el('p',{},'These show on the public page straight away. Wide photos suit the front page best.'),
    el('div',{class:'two'},photoBox('hero','Front page photo'),photoBox('tj','TJ photo'),...[1,2,3,4,5,6].map(n=>photoBox('g'+n,'Gallery photo '+n))))
