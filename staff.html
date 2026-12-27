@@ -189,7 +189,7 @@ function signedOut(text){
   el('button',{class:'go',type:'submit'},'Log in'),
   el('p',{},'Forgotten your password? Ask the owner to reset it.'));
  form.onsubmit=async e=>{e.preventDefault();say('Logging in…');
-  try{const u=email.value.trim().toLowerCase();await signInWithEmailAndPassword(auth,u.includes('@')?u:u+'@presidential.example',pass.value)}
+  try{const u=email.value.trim().toLowerCase();await signInWithEmailAndPassword(auth,u.includes('@')?u:u+'@presidential.bis',pass.value)}
   catch(e){say('That username and password did not work. Try again.')}};
  $('#main').replaceChildren(form)}
 $('#out').onclick=()=>signOut(auth);
