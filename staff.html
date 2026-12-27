@@ -71,6 +71,11 @@ const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 const $=s=>document.querySelector(s);
 let site={tagline:'Quality used cars in the city, from PDM to Rockford Imports.',bio:'TJ runs Presidential Autos. More about TJ coming soon.',about:'Presidential Autos sells quality used cars through PDM and Rockford Imports.',contact:'Visit us at PDM or Rockford Imports.'},pct={PDM:75,Rockford:65},photos={},rock=[],maker='PDM',prices=[],docs={},inStaff=false,stops=[],view='Home',dealer='',q='',fD='All',fS='All',shown=50,ready=false;
 const el=(t,a={},...k)=>{const e=document.createElement(t);for(const[n,v]of Object.entries(a)){if(n.startsWith('on'))e[n]=v;else if(v!==false&&v!=null)e.setAttribute(n,v)}e.append(...k.filter(x=>x!=null));return e};
+// Price changes made on the website sit on top of the starting lists in the .json files
+const merge=(base,changes={})=>{const m=new Map(base.map(p=>[p[1],p]));for(const[car,v]of Object.entries(changes)){if(v.gone)m.delete(car);else m.set(car,[v.m,car,v.p])}return[...m.values()].sort((a,b)=>(a[0]+' '+a[1]).localeCompare(b[0]+' '+b[1]))};
+let base={PDM:[],Rockford:[]},changes={},pq='';
+const models=()=>$('#models').replaceChildren(...[...new Set([...prices,...rock].map(p=>p[1]))].map(v=>el('option',{value:v})));
+const applyPrices=()=>{prices=merge(base.PDM,changes.PDM);rock=merge(base.Rockford,changes.Rockford);models()};
 const today=()=>{const d=new Date;return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const num=v=>typeof v==='number';
 const cash=v=>num(v)?(v<0?'-$':'$')+Math.abs(v).toLocaleString('en-US'):(v||'—');
@@ -170,10 +175,26 @@ function render(){
    try{await setDoc(doc(db,'settings','main'),v);pct=v;await setDoc(doc(db,'public','site'),{...site,pct});say('Settings saved.')}catch(x){say('That did not save. Check your access.')}};
   m.replaceChildren(fm,freshBox(),importBox())
  }else{
-  const R=maker==='Rockford',list=R?rock:prices,body=el('tbody'),draw=s=>body.replaceChildren(...list.filter(p=>(p[0]+' '+p[1]).toLowerCase().includes(s.toLowerCase())).map(p=>el('tr',{},el('td',{},el('strong',{},p[1]),el('br'),el('small',{},p[0])),el('td',{},cash(p[2])))));
+  const list=maker==='Rockford'?rock:prices,body=el('tbody');
+  const draw=s=>body.replaceChildren(...list.filter(p=>(p[0]+' '+p[1]).toLowerCase().includes(s.toLowerCase())).map(p=>el('tr',{},el('td',{},el('strong',{},p[1]),el('br'),el('small',{},p[0])),el('td',{},cash(p[2])),el('td',{},el('button',{type:'button','aria-label':'Edit '+p[1],onclick:()=>editPrice(p)},'Edit')))));
   const pick=el('div',{class:'pick',role:'group','aria-label':'Price list'},...['PDM','Rockford'].map(n=>el('button',{type:'button',class:n,'aria-pressed':String(maker===n),onclick:()=>{maker=n;render()}},n)));
-  m.replaceChildren(el('h2',{},maker+' prices'),pick,el('label',{for:'pq'},'Search by maker or car'),el('input',{id:'pq',type:'search',oninput:e=>draw(e.target.value)}),el('table',{},el('thead',{},el('tr',{},...['Car','Price'].map(t=>el('th',{},t)))),body));draw('')}
+  m.replaceChildren(el('h2',{},maker+' prices'),pick,el('button',{class:'go',type:'button',onclick:()=>editPrice()},'Add a car to the '+maker+' list'),el('label',{for:'pq'},'Search by maker or car'),el('input',{id:'pq',type:'search',value:pq,oninput:e=>{pq=e.target.value;draw(pq)}}),el('table',{},el('thead',{},el('tr',{},...['Car','Price',''].map(t=>el('th',{},t)))),body));draw(pq)
+ }
 }
+function editPrice(p){
+ const g=$('#dlg'),list=maker,err=el('p',{role:'alert'});let sure=false;
+ const f=(label,id,val,extra={})=>[el('label',{for:id},label),el('input',{id,value:val??'',autocomplete:'off',...extra})];
+ const write=async(car,v)=>{if(!inStaff)return say('Log in first.');
+  try{await setDoc(doc(db,'public','prices-'+list),{cars:{[car]:v}},{merge:true});(changes[list]??={})[car]=v;applyPrices();g.close();render();say(car+(v.gone?' removed from':' saved on')+' the '+list+' list.')}
+  catch(e){err.textContent='Not saved. Check your access.'}};
+ const fm=el('form',{},...(p?[]:[...f('Maker','pm'),...f('Car','pc')]),...f('Price','pp',p?.[2],{inputmode:'numeric'}),err,el('button',{class:'go',type:'submit'},'Save price'));
+ fm.onsubmit=e=>{e.preventDefault();const v=id=>fm.querySelector('#'+id)?.value.trim()??'';
+  const typed=p?p[1]:v('pc'),same=(list==='Rockford'?rock:prices).find(x=>x[1].toLowerCase()===typed.toLowerCase()),price=parse(v('pp'));
+  if(!typed||!num(price)||!(price>0)){err.textContent='Enter the car and a price in numbers.';return}
+  write(same?same[1]:typed,{m:p?p[0]:v('pm')||same?.[0]||'',p:price,gone:false})};
+ g.replaceChildren(el('h2',{},p?p[1]:'New car on the '+list+' list'),fm,el('p',{},el('button',{type:'button',onclick:()=>g.close()},'Close'),' ',
+  p?el('button',{type:'button',onclick:ev=>{if(!sure){sure=true;ev.target.textContent='Tap again to remove';return}write(p[1],{gone:true})}},'Remove from list'):''));
+ g.showModal()}
 // Photos are shrunk in the browser and kept in Firestore, so no paid file storage is needed
 async function shrink(file){
  const img=await createImageBitmap(file,{imageOrientation:'from-image'});
@@ -226,8 +247,7 @@ function signedOut(text){
  $('#main').replaceChildren(form)}
 $('#out').onclick=()=>signOut(auth);
 (async()=>{
- try{[prices,rock]=await Promise.all(['prices.json','rockford.json'].map(u=>fetch(u).then(r=>r.json())))}catch(e){say('Could not load the price lists. Reload the page.');return}
- $('#models').replaceChildren(...[...new Set([...prices,...rock].map(p=>p[1]))].map(v=>el('option',{value:v})));
+ try{[base.PDM,base.Rockford]=await Promise.all(['prices.json','rockford.json'].map(u=>fetch(u).then(r=>r.json())));applyPrices()}catch(e){say('Could not load the price lists. Reload the page.');return}
  onAuthStateChanged(auth,user=>{
   if(!user)return signedOut();
   signedOut('Loading your records…');$('#main').replaceChildren();
@@ -235,7 +255,7 @@ $('#out').onclick=()=>signOut(auth);
   stops.push(onSnapshot(collection(db,'cars'),s=>{docs=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));
     if(!inStaff){inStaff=true;say('');render()}else refresh()},denied));
   stops.push(onSnapshot(doc(db,'settings','main'),s=>{if(s.exists())pct={...pct,...s.data()}},()=>{}));
- stops.push(onSnapshot(collection(db,'public'),s=>{photos={};for(const d of s.docs){const v=d.data();if(d.id==='site')site={...site,...v};else photos[d.id.slice(6)]=v.src}},()=>{}));
+ stops.push(onSnapshot(collection(db,'public'),s=>{photos={};changes={};for(const d of s.docs){const v=d.data();if(d.id==='site')site={...site,...v};else if(d.id.startsWith('prices-'))changes[d.id.slice(7)]=v.cars;else photos[d.id.slice(6)]=v.src}applyPrices();if(view==='Prices'&&inStaff&&!$('#dlg').open&&document.activeElement?.id!=='pq')render()},()=>{}));
  });
 })();
 </script>

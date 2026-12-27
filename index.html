@@ -73,6 +73,8 @@ footer{text-align:center;padding:24px 16px;color:var(--mute);font-size:.95rem}
 <datalist id="models"></datalist>
 <script type="module">
 const $=s=>document.querySelector(s),el=(t,a={},...k)=>{const e=document.createElement(t);for(const[n,v]of Object.entries(a))n.startsWith('on')?e[n]=v:e.setAttribute(n,v);e.append(...k);return e};
+// Price changes made on the website sit on top of the starting lists in the .json files
+const merge=(base,changes={})=>{const m=new Map(base.map(p=>[p[1],p]));for(const[car,v]of Object.entries(changes)){if(v.gone)m.delete(car);else m.set(car,[v.m,car,v.p])}return[...m.values()].sort((a,b)=>(a[0]+' '+a[1]).localeCompare(b[0]+' '+b[1]))};
 const cash=v=>'$'+Number(v).toLocaleString('en-US');
 let lists={PDM:[],Rockford:[]},maker='PDM',dealer='PDM',shown=10,site={tagline:'Quality used cars in the city, from PDM to Rockford Imports.',bio:'TJ runs Presidential Autos. More about TJ coming soon.',about:'Presidential Autos sells quality used cars through PDM and Rockford Imports.',contact:'Visit us at PDM or Rockford Imports.',pct:{PDM:75,Rockford:65}};
 const pick=(box,cur,set)=>$(box).replaceChildren(...['PDM','Rockford'].map(n=>el('button',{type:'button',class:n,'aria-pressed':String(cur===n),onclick:()=>set(n)},n)));
@@ -91,6 +93,7 @@ words();
 // Price lists load first, so they work even if Firebase cannot be reached
 try{[lists.PDM,lists.Rockford]=await Promise.all(['prices.json','rockford.json'].map(u=>fetch(u).then(r=>r.json())))}catch(e){}
 $('#models').replaceChildren(...[...new Set(Object.values(lists).flat().map(p=>p[1]))].map(v=>el('option',{value:v})));
+const base={...lists},models=()=>$('#models').replaceChildren(...[...new Set(Object.values(lists).flat().map(p=>p[1]))].map(v=>el('option',{value:v})));
 prices();offer();
 const none=t=>$('#stock').replaceChildren(el('p',{},t));
 try{
@@ -100,7 +103,8 @@ try{
  onSnapshot(collection(db,'forSale'),s=>{const cars=s.docs.map(d=>d.data()).sort((a,b)=>a.car.localeCompare(b.car));
   if(!cars.length)return none('No cars listed right now. Check back soon.');
   $('#stock').replaceChildren(...cars.map(c=>el('div',{class:'card '+c.d},el('strong',{},c.car),el('b',{},cash(c.price)),'At '+c.d)))},()=>none('Cars for sale could not load. Please try again later.'));
- onSnapshot(collection(db,'public'),s=>{const p={};for(const d of s.docs){const v=d.data();if(d.id==='site'){site={...site,...v};words()}else if(String(v.src).startsWith('data:image/'))p[d.id.slice(6)]=v.src}
+ onSnapshot(collection(db,'public'),s=>{const p={},c={};for(const d of s.docs){const v=d.data();if(d.id==='site'){site={...site,...v};words()}else if(d.id.startsWith('prices-'))c[d.id.slice(7)]=v.cars;else if(String(v.src).startsWith('data:image/'))p[d.id.slice(6)]=v.src}
+  lists={PDM:merge(base.PDM,c.PDM),Rockford:merge(base.Rockford,c.Rockford)};models();prices();offer();
   const hero=$('#top');hero.style.backgroundImage=p.hero?`url("${p.hero}")`:'';hero.classList.toggle('photo',!!p.hero);
   $('#tjpic').src=p.tj||'logo.png';$('#tjpic').classList.toggle('empty',!p.tj);
   const g=[1,2,3,4,5,6].map(n=>p['g'+n]).filter(Boolean);$('#gallery').hidden=$('#galnav').hidden=!g.length;
