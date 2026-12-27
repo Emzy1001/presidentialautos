@@ -103,7 +103,7 @@ try{
  const db=getFirestore(initializeApp(firebaseConfig));
  onSnapshot(collection(db,'forSale'),s=>{const cars=s.docs.map(d=>d.data()).sort((a,b)=>a.car.localeCompare(b.car));
   if(!cars.length)return none('No cars listed right now. Check back soon.');
-  $('#stock').replaceChildren(...cars.map(c=>el('div',{class:'card '+c.d},el('strong',{},c.car),el('b',{},cash(c.price)),'At '+c.d)))},()=>none('Cars for sale could not load. Please try again later.'));
+  $('#stock').replaceChildren(...cars.map(c=>el('div',{class:'card '+c.d},el('strong',{},c.car),el('b',{},cash(c.price)),'From '+c.d)))},()=>none('Cars for sale could not load. Please try again later.'));
  onSnapshot(collection(db,'public'),s=>{const p={},c={};for(const d of s.docs){const v=d.data();if(d.id==='site'){site={...site,...v};words()}else if(d.id.startsWith('prices-'))c[d.id.slice(7)]=v.cars;else if(String(v.src).startsWith('data:image/'))p[d.id.slice(6)]=v.src}
   lists={PDM:merge(base.PDM,c.PDM),Rockford:merge(base.Rockford,c.Rockford)};models();prices();offer();
   const hero=$('#top');hero.style.backgroundImage=p.hero?`url("${p.hero}")`:'';hero.classList.toggle('photo',!!p.hero);
