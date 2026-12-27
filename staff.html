@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Staff – Presidential Autos</title>
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="robots" content="noindex,nofollow">
+<style>
+:root{--navy:#1f2352;--red:#b22234;--bg:#f4f5fa;--card:#fff;--ink:#14162b;--mute:#4d5070;--line:#cdd0e0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,sans-serif;color-scheme:light}
+header{background:var(--navy);color:#fff;border-bottom:8px solid var(--red);padding:14px 16px 0}
+header h1{margin:0 0 10px;font-size:1.4rem}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{border:0;background:transparent;color:#fff;padding:12px 11px;border-radius:10px 10px 0 0}
+nav button[aria-current=page]{background:var(--bg);color:var(--navy);font-weight:700}
+main{max-width:900px;margin:auto;padding:16px}
+button,input,select{font:inherit;min-height:48px;cursor:pointer}
+input,select{width:100%;border:2px solid var(--line);border-radius:10px;padding:8px 12px;background:#fff;color:var(--ink);cursor:auto}
+button{border-radius:10px;border:2px solid var(--navy);background:#fff;color:var(--navy);padding:8px 16px}
+.go{background:var(--navy);color:#fff;font-weight:700;width:100%;margin-top:16px}
+:focus-visible{outline:4px solid #f5a300;outline-offset:2px}
+label{display:block;font-weight:600;margin:12px 0 4px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.PDM{--c:var(--navy)}.Rockford{--c:var(--red)}.none{--c:#6b6e85}
+.dealer{border-top:10px solid var(--c)}
+h2{margin:0 0 8px;font-size:1.25rem}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stats b{display:block;font-size:1.35rem}
+.car{display:block;width:100%;text-align:left;border:1px solid var(--line);border-left:10px solid var(--c);color:var(--ink);margin-bottom:8px}
+.car strong{font-size:1.1rem}.car span{display:block;color:var(--mute);font-size:.95rem}
+.pick{display:flex;gap:10px}
+.pick button{flex:1;border:3px solid var(--c);color:var(--c);font-weight:700}
+.pick button[aria-pressed=true]{background:var(--c);color:#fff}
+#msg{position:sticky;top:0;z-index:2;background:#fff3cd;border-bottom:2px solid #f5a300;padding:10px 16px}
+#msg:empty{display:none}
+dialog{border:0;border-radius:14px;padding:18px;width:min(480px,94vw)}
+dialog::backdrop{background:#0008}
+table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:10px 6px;overflow-wrap:break-word;border-bottom:1px solid var(--line);text-align:left}
+td:nth-child(2){white-space:nowrap;overflow-wrap:normal}
+#out{float:right;background:transparent;color:#fff;border-color:#fff;min-height:40px;padding:4px 12px}
+form.card .go+button{margin-top:10px}
+.mark{height:52px;vertical-align:middle;margin-right:10px}
+.biglogo{display:block;width:100%;max-width:360px;margin:0 auto 8px}
+input[type=checkbox]{width:26px;height:26px;min-height:0;vertical-align:middle;margin-right:8px;cursor:pointer}
+textarea{font:inherit;width:100%;border:2px solid var(--line);border-radius:10px;padding:8px 12px}
+header a{color:#fff}
+.site{float:right;margin:8px 12px 0 0}
+</style>
+</head>
+<body>
+<header><button id="out" type="button" hidden>Log out</button><a class="site" href="./">Public page</a><h1><img src="logo.png" alt="" class="mark">Presidential Autos</h1><nav id="nav" aria-label="Main"></nav></header>
+<div id="msg" role="status">Loading…</div>
+<main id="main"></main>
+<dialog id="dlg" aria-label="Edit car"></dialog>
+<datalist id="models"></datalist><div hidden></div>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
+import {getAuth,signInWithEmailAndPassword,sendPasswordResetEmail,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+import {getFirestore,collection,doc,setDoc,onSnapshot,writeBatch,deleteDoc} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+import {firebaseConfig} from './config.js';
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
+const $=s=>document.querySelector(s);
+let site={about:'Presidential Autos sells quality used cars through PDM and Rockford Imports.',contact:'Visit us at PDM or Rockford Imports.'},pct={PDM:75,Rockford:65},rock=[],maker='PDM',prices=[],docs={},inStaff=false,stops=[],view='Home',dealer='',q='',fD='All',fS='All',shown=50,ready=false;
+const el=(t,a={},...k)=>{const e=document.createElement(t);for(const[n,v]of Object.entries(a)){if(n.startsWith('on'))e[n]=v;else if(v!==false&&v!=null)e.setAttribute(n,v)}e.append(...k.filter(x=>x!=null));return e};
+const today=()=>{const d=new Date;return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const num=v=>typeof v==='number';
+const cash=v=>num(v)?(v<0?'-$':'$')+Math.abs(v).toLocaleString('en-US'):(v||'—');
+const parse=s=>{s=s.trim();return /^\$?[\d,]+$/.test(s)&&/\d/.test(s)?Number(s.replace(/[$,]/g,'')):s};
+const status=c=>num(c.sell)?'Sold':c.sell?'Traded/other':'In stock';
+const all=()=>{return Object.entries(docs).map(([id,v])=>({...v,id})).filter(c=>c.car&&!c.deleted).reverse().sort((a,b)=>(b.date||'').localeCompare(a.date||''))};
+const say=t=>$('#msg').textContent=t;
+async function save(id,data){
+ if(!inStaff){say('Log in first.');return false}
+ const was=docs[id]?.show;
+ try{await setDoc(doc(db,'cars',id),data,{merge:true});say('')}
+ catch(e){say('That did not save. Check your connection, or ask the owner to check your access.');return false}
+ // Keep the public "for sale" list in step. Only the car, dealership and asking price go there.
+ if(data.show||was){
+  try{if(data.show&&!data.deleted)await setDoc(doc(db,'forSale',id),{car:data.car,d:data.d,price:data.ask});else await deleteDoc(doc(db,'forSale',id))}
+  catch(e){say('Car saved, but the public page did not update. Check the Firestore rules are published.')}}
+ return true
+}
+function row(c){return el('button',{class:'car '+(c.d||'none'),type:'button',onclick:()=>edit(c)},
+ el('strong',{},c.car),
+ el('span',{},`${c.d||'Dealership not chosen'} · ${status(c)}${c.date?' · '+c.date.split('-').reverse().join('/'):''}`),
+ el('span',{},`Bought ${cash(c.buy)} · Sold ${cash(c.sell)}${num(c.buy)&&num(c.sell)?' · Profit '+cash(c.sell-c.buy):''}`))}
+function form(c,done){
+ let d=c.d||'';
+ const pick=el('div',{class:'pick',role:'group','aria-label':'Dealership'},...['PDM','Rockford'].map(n=>el('button',{type:'button',class:n,'aria-pressed':String(d===n),onclick:ev=>{d=n;for(const b of pick.children)b.setAttribute('aria-pressed',String(b===ev.target));base()}},n)));
+ const f=(label,id,val,extra={})=>[el('label',{for:id},label),el('input',{id,value:val??'',autocomplete:'off',...extra})];
+ const err=el('p',{role:'alert'}),hint=el('p',{'aria-live':'polite'});let auto='';
+ const show=el('input',{type:'checkbox',id:'show'});show.checked=!!c.show;
+ show.onchange=()=>{const ask=fm.querySelector('#ask'),p=(d==='Rockford'?rock:prices).find(x=>x[1].toLowerCase()===fm.querySelector('#car').value.trim().toLowerCase());if(show.checked&&!ask.value&&p)ask.value=p[2]};
+ const fm=el('form',{},el('label',{},'Dealership'),pick,
+  ...f('Car','car',c.car,{list:'models'}),...f('Buy price','buy',c.buy,{inputmode:'numeric'}),hint,
+  ...(c.id?f('Sell price (or what it was traded for)','sell',c.sell):[]),
+  ...f('Date bought','date',c.date??today(),{type:'date'}),...f('Note','note',c.note),
+  el('label',{for:'show'},show,'Show on the public page as for sale'),...f('Asking price (the public sees this)','ask',c.ask,{inputmode:'numeric'}),
+  err,el('button',{class:'go',type:'submit'},c.id?'Save changes':'Add car'));
+ // New cars only: fill the buy price from the list price, without overwriting a typed figure
+ const base=()=>{if(c.id||!fm)return;const car=fm.querySelector('#car'),buy=fm.querySelector('#buy'),p=(d==='Rockford'?rock:prices).find(x=>x[1].toLowerCase()===car.value.trim().toLowerCase());
+  if(buy.value&&buy.value!==auto)return void(hint.textContent='');
+  if(d&&p&&num(p[2])){auto=buy.value=String(Math.round(p[2]*pct[d]/100));hint.textContent=`Baseline: ${pct[d]}% of the ${cash(p[2])} ${d} list price. Change it if you paid something else.`}
+  else{if(auto)buy.value='';auto='';hint.textContent=d&&car.value?'Not on the '+d+' price list, so type the buy price.':''}};
+ fm.addEventListener('input',e=>{if(e.target.id==='car')base();else if(e.target.id==='buy')hint.textContent=''});
+ fm.onsubmit=async ev=>{ev.preventDefault();const v=id=>fm.querySelector('#'+id)?.value.trim()??'';
+  if(!d||!v('car')){err.textContent='Choose a dealership and enter the car.';return}
+  const data={d,car:v('car'),buy:parse(v('buy')),sell:c.id?parse(v('sell')):'',date:v('date'),note:v('note'),ask:parse(v('ask')),show:show.checked&&(!c.id||!v('sell'))};
+  if(data.show&&!num(data.ask)){err.textContent='Enter an asking price to show this car to the public.';return}
+  const go=fm.querySelector('.go');go.disabled=true;
+  if(await save(c.id||'n'+Date.now()+Math.random().toString(36).slice(2,6),data))done(data);else{go.disabled=false;err.textContent='Not saved. See the message at the top.'}};
+ return fm}
+function edit(c){
+ const g=$('#dlg');let sure=false;
+ g.replaceChildren(el('h2',{},c.car),form(c,()=>{g.close();render()}),
+  el('p',{},el('button',{type:'button',onclick:()=>g.close()},'Close'),' ',
+  el('button',{type:'button',onclick:async ev=>{if(!sure){sure=true;ev.target.textContent='Tap again to remove';return}if(await save(c.id,{deleted:true,car:c.car,show:false})){g.close();render()}}},'Remove car')));
+ g.showModal()}
+function list(box){
+ const r=all().filter(c=>!c.old===(view!=='Legacy')&&(fD==='All'||(c.d||'Not chosen')===fD)&&(fS==='All'||status(c)===fS)&&c.car.toLowerCase().includes(q.toLowerCase()));
+ box.replaceChildren(el('p',{},r.length+' cars'),...r.slice(0,shown).map(row),r.length>shown?el('button',{type:'button',onclick:()=>{shown+=50;list(box)}},'Show more'):null)}
+function render(){
+ $('#nav').replaceChildren(...['Home','Add car','Cars','Summary','Legacy','Prices','Settings'].map(n=>el('button',{type:'button','aria-current':n===view?'page':false,onclick:()=>{view=n;q='';fD=fS='All';shown=50;render()}},n)));
+ const m=$('#main'),cars=all().filter(c=>!c.old);
+ if(view==='Home'){
+  const card=n=>{const mine=cars.filter(c=>c.d===n),stock=mine.filter(c=>status(c)==='In stock'),t=mine.filter(c=>c.date===today());
+   const sum=(a,f)=>a.reduce((s,c)=>s+(f(c)||0),0),stat=(k,v)=>el('div',{},el('b',{},v),k);
+   return el('section',{},el('div',{class:'card dealer '+n},el('h2',{},n),el('div',{class:'stats'},stat('In stock',stock.length),stat('Money tied up',cash(sum(stock,c=>num(c.buy)?c.buy:0))),stat('Bought today',t.length),stat('Profit on sold',cash(sum(mine,c=>num(c.buy)&&num(c.sell)?c.sell-c.buy:0))))),
+    el('h2',{},'Today at '+n),...(t.length?t.map(row):[el('p',{},'Nothing yet today.')]))};
+  const un=cars.filter(c=>!c.d&&status(c)==='In stock').length;
+  m.replaceChildren(el('div',{class:'two'},card('PDM'),card('Rockford')),un?el('button',{type:'button',onclick:()=>{view='Cars';fD='Not chosen';fS='In stock';q='';render()}},un+' unsold cars still need a dealership'):'')
+ }else if(view==='Add car'){
+  m.replaceChildren(el('div',{class:'card'},el('h2',{},'Add a car'),form({d:dealer},d=>{dealer=d.d;render();say(d.car+' added to '+d.d+'.')})))
+ }else if(view==='Cars'||view==='Legacy'){
+  const box=el('div'),sel=(label,val,opts,set)=>{const s=el('select',{'aria-label':label,onchange:e=>{set(e.target.value);shown=50;list(box)}},...opts.map(o=>el('option',{},o)));s.value=val;return el('div',{},el('label',{},label),s)};
+  m.replaceChildren(el('h2',{},view==='Legacy'?'Legacy cars':'Current cars'),view==='Legacy'?el('p',{},'Older records, kept for reference. They are not counted on the Home page.'):'',el('label',{for:'q'},'Search by car'),el('input',{id:'q',type:'search',value:q,oninput:e=>{q=e.target.value;shown=50;list(box)}}),
+   el('div',{class:'two'},sel('Dealership',fD,['All','PDM','Rockford','Not chosen'],v=>fD=v),sel('Status',fS,['All','In stock','Sold','Traded/other'],v=>fS=v)),box);list(box)
+ }else if(view==='Summary'){
+  const groups=[['PDM',c=>c.d==='PDM'],['Rockford',c=>c.d==='Rockford'],['Not chosen',c=>!c.d],['All TJ cars',()=>true]];
+  const box=([name,f])=>{const a=cars.filter(f),sold=a.filter(c=>status(c)==='Sold'),sum=(l,g)=>l.reduce((s,c)=>s+g(c),0),n=v=>num(v)?v:0,line=(k,v)=>el('tr',{},el('th',{scope:'row'},k),el('td',{},v));
+   const out=sum(a,c=>n(c.buy)),inn=sum(a,c=>n(c.sell));
+   return el('div',{class:'card dealer '+(name==='PDM'||name==='Rockford'?name:'none')},el('h2',{},name),el('table',{},el('tbody',{},
+    line('Cars bought',a.length),line('Cars sold',sold.length),line('Traded / other',a.filter(c=>status(c)==='Traded/other').length),line('Still in stock',a.filter(c=>status(c)==='In stock').length),
+    line('Money out (buying)',cash(out)),line('Money in (selling)',cash(inn)),line('In minus out',cash(inn-out)),line('Profit on sold cars',cash(sum(sold,c=>num(c.buy)?c.sell-c.buy:0))))))};
+  m.replaceChildren(el('h2',{},"TJ's summary"),el('p',{},'All time. Legacy cars are not included. "In minus out" counts the cost of unsold cars; profit does not.'),el('div',{class:'two'},...groups.map(box)))
+ }else if(view==='Settings'){
+  const field=n=>[el('label',{for:'p'+n},n+' buy price (% of list price)'),el('input',{id:'p'+n,type:'number',min:'1',max:'200',step:'any',value:pct[n]})];
+  const fm=el('form',{class:'card'},el('h2',{},'Buy price baseline'),el('p',{},'When you add a car that is on a price list, the buy price fills in at this percentage.'),...field('PDM'),...field('Rockford'),el('button',{class:'go',type:'submit'},'Save settings'));
+  fm.onsubmit=async e=>{e.preventDefault();const v={PDM:Number(fm.querySelector('#pPDM').value),Rockford:Number(fm.querySelector('#pRockford').value)};
+   if(!(v.PDM>0&&v.Rockford>0))return say('Enter a percentage above 0 for both dealerships.');
+   if(!inStaff)return say('Log in first.');
+   try{await setDoc(doc(db,'settings','main'),v);pct=v;await setDoc(doc(db,'public','site'),{...site,pct});say('Settings saved.')}catch(x){say('That did not save. Check your access.')}};
+  const area=(label,id)=>[el('label',{for:id},label),el('textarea',{id,rows:'3',maxlength:'600'},site[id])];
+  const pf=el('form',{class:'card'},el('h2',{},'Public page'),...area('About us','about'),...area('How to reach us','contact'),el('button',{class:'go',type:'submit'},'Update public page'));
+  pf.onsubmit=async e=>{e.preventDefault();if(!inStaff)return say('Log in first.');
+   const v={about:pf.querySelector('#about').value.trim(),contact:pf.querySelector('#contact').value.trim(),pct};
+   try{await setDoc(doc(db,'public','site'),v);site=v;say('Public page updated.')}catch(x){say('That did not save. Check the Firestore rules are published.')}};
+  m.replaceChildren(fm,pf,importBox())
+ }else{
+  const R=maker==='Rockford',list=R?rock:prices,body=el('tbody'),draw=s=>body.replaceChildren(...list.filter(p=>(p[0]+' '+p[1]).toLowerCase().includes(s.toLowerCase())).map(p=>el('tr',{},el('td',{},el('strong',{},p[1]),el('br'),el('small',{},p[0])),el('td',{},cash(p[2])))));
+  const pick=el('div',{class:'pick',role:'group','aria-label':'Price list'},...['PDM','Rockford'].map(n=>el('button',{type:'button',class:n,'aria-pressed':String(maker===n),onclick:()=>{maker=n;render()}},n)));
+  m.replaceChildren(el('h2',{},maker+' prices'),pick,el('label',{for:'pq'},'Search by maker or car'),el('input',{id:'pq',type:'search',oninput:e=>draw(e.target.value)}),el('table',{},el('thead',{},el('tr',{},...['Car','Price'].map(t=>el('th',{},t)))),body));draw('')}
+}
+// One-time load of the old records from the file kept off GitHub
+function importBox(){
+ if(Object.keys(docs).length)return el('p',{},Object.keys(docs).length+' car records stored.');
+ const file=el('input',{type:'file',id:'imp',accept:'.json'});
+ file.onchange=async()=>{try{
+   const cars=JSON.parse(await file.files[0].text());
+   if(!Array.isArray(cars)||!cars.every(c=>c.id&&c.car))throw new Error('wrong file');
+   file.disabled=true;say('Importing '+cars.length+' cars…');
+   for(let i=0;i<cars.length;i+=400){const b=writeBatch(db);for(const{id,...c}of cars.slice(i,i+400))b.set(doc(db,'cars',id),c);await b.commit()}
+   say(cars.length+' cars imported.');render()
+  }catch(e){file.disabled=false;say('Import failed: choose cars-import.json and try again.')}};
+ return el('div',{class:'card'},el('h2',{},'Import your old records'),el('label',{for:'imp'},'Choose cars-import.json (do this once)'),file)}
+// Redraw on live updates only where nobody is typing
+const refresh=()=>{if(!$('#dlg').open&&!['Add car','Settings','Prices'].includes(view)&&!(document.activeElement?.type==='search'))render()};
+function signedOut(text){
+ inStaff=false;docs={};stops.forEach(f=>f());stops=[];say(text||'');$('#dlg').close();$('#nav').replaceChildren();
+ $('#out').hidden=!auth.currentUser;
+ if(auth.currentUser){$('#main').replaceChildren();return}
+ const email=el('input',{type:'email',id:'em',autocomplete:'username',required:''}),
+  pass=el('input',{type:'password',id:'pw',autocomplete:'current-password',required:''});
+ const form=el('form',{class:'card'},el('img',{src:'logo.png',alt:'Presidential Autos, quality used cars',class:'biglogo'}),el('h2',{},'Staff log in'),el('label',{for:'em'},'Email'),email,el('label',{for:'pw'},'Password'),pass,
+  el('button',{class:'go',type:'submit'},'Log in'),
+  el('button',{type:'button',onclick:async()=>{
+   if(!email.value)return say('Type your email first, then press Forgot password.');
+   try{await sendPasswordResetEmail(auth,email.value.trim())}catch(e){}
+   say('If that email has a login, a reset link is on its way.')}},'Forgot password'));
+ form.onsubmit=async e=>{e.preventDefault();say('Logging in…');
+  try{await signInWithEmailAndPassword(auth,email.value.trim(),pass.value)}
+  catch(e){say('That email and password did not work. Try again.')}};
+ $('#main').replaceChildren(form)}
+$('#out').onclick=()=>signOut(auth);
+(async()=>{
+ try{[prices,rock]=await Promise.all(['prices.json','rockford.json'].map(u=>fetch(u).then(r=>r.json())))}catch(e){say('Could not load the price lists. Reload the page.');return}
+ $('#models').replaceChildren(...[...new Set([...prices,...rock].map(p=>p[1]))].map(v=>el('option',{value:v})));
+ onAuthStateChanged(auth,user=>{
+  if(!user)return signedOut();
+  signedOut('Loading your records…');$('#main').replaceChildren();
+  const denied=()=>signedOut('This login is not on the staff list, or the records could not load. Give the owner this ID: '+user.uid);
+  stops.push(onSnapshot(collection(db,'cars'),s=>{docs=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));
+    if(!inStaff){inStaff=true;say('');render()}else refresh()},denied));
+  stops.push(onSnapshot(doc(db,'settings','main'),s=>{if(s.exists())pct={...pct,...s.data()}},()=>{}));
+ stops.push(onSnapshot(doc(db,'public','site'),s=>{if(s.exists())site={...site,...s.data()}},()=>{}));
+ });
+})();
+</script>
+</body></html>

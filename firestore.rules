@@ -8,6 +8,9 @@ service cloud.firestore {
     }
     match /cars/{id}     { allow read, write: if isStaff(); }
     match /settings/{id} { allow read, write: if isStaff(); }
+    // The public page: anyone can read these, only staff can change them
+    match /forSale/{id} { allow read: if true; allow write: if isStaff(); }
+    match /public/{id}  { allow read: if true; allow write: if isStaff(); }
     // Everything else, including the staff list, is closed to the website
   }
 }
