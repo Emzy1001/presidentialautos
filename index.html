@@ -12,11 +12,25 @@
 html{scroll-behavior:smooth}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif;color-scheme:light}
-nav{background:var(--navy);border-bottom:8px solid var(--red);display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:6px}
+.shell{display:flex}
+nav{width:220px;flex:none;position:sticky;top:0;height:100vh;overflow:auto;background:linear-gradient(180deg,var(--navy),#2b3070);border-right:8px solid var(--red);display:flex;flex-direction:column;gap:4px;padding:16px 12px}
+nav img{width:100%;margin-bottom:8px}
+.page{flex:1;min-width:0}
 nav a{color:#fff;text-decoration:none;padding:12px;font-weight:600;border-radius:8px}
 nav a:hover{background:#ffffff22}
-.hero{text-align:center;background:#fff;padding:20px 16px;border-bottom:1px solid var(--line)}
-.hero img{width:100%;max-width:440px}
+.hero{position:relative;text-align:center;color:#fff;background:radial-gradient(circle at 50% 0,#4a63a8,var(--navy) 70%);background-size:cover;background-position:center;padding:48px 16px;min-height:440px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-bottom:8px solid var(--red)}
+.hero.photo::before{content:"";position:absolute;inset:0;background:#141630a6}
+.hero>*{position:relative}
+.hero img{width:100%;max-width:420px}
+.hero p{font-size:1.35rem;font-weight:600;max-width:32ch;margin:12px 0 20px}
+.cta{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.cta a{padding:12px 22px;border-radius:99px;font-weight:700;text-decoration:none;background:var(--red);color:#fff;border:2px solid #fff}
+.cta a+a{background:#fff;color:var(--navy)}
+.bio{display:grid;grid-template-columns:minmax(0,260px) 1fr;gap:20px;align-items:start;background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px}
+.bio img{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:12px;background:var(--navy)}
+.bio img.empty{object-fit:contain;padding:12px;background:var(--bg)}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.gallery img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px}
 h1{position:absolute;left:-9999px}
 main{max-width:900px;margin:auto;padding:16px}
 section{padding-top:18px}
@@ -36,13 +50,18 @@ small{color:var(--mute)}
 .words{white-space:pre-line}
 footer{text-align:center;padding:24px 16px;color:var(--mute);font-size:.95rem}
 :focus-visible{outline:4px solid #f5a300;outline-offset:2px}
+@media(max-width:759px){.shell{display:block}nav{width:auto;height:auto;position:static;border-right:0;border-bottom:8px solid var(--red);flex-direction:row;flex-wrap:wrap;justify-content:center;padding:6px}nav img{display:none}.bio{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
-<nav aria-label="Main"><a href="#sale">Cars for sale</a><a href="#prices">Price lists</a><a href="#sell">Sell us your car</a><a href="#about">About and contact</a><a href="staff.html">Staff log in</a></nav>
-<header class="hero"><h1>Presidential Autos</h1><img src="logo.png" alt="Presidential Autos, quality used cars"></header>
+<div class="shell">
+<nav aria-label="Main"><img src="logo.png" alt=""><a href="#top">Home</a><a href="#tj">Meet TJ</a><a href="#sale">Cars for sale</a><a href="#gallery" id="galnav" hidden>Gallery</a><a href="#prices">Price lists</a><a href="#sell">Sell us your car</a><a href="#about">About and contact</a><a href="staff.html">Staff log in</a></nav>
+<div class="page">
+<header class="hero" id="top"><h1>Presidential Autos</h1><img src="logo.png" alt="Presidential Autos, quality used cars"><p id="tagline"></p><div class="cta"><a href="#sale">See cars for sale</a><a href="#sell">Sell us your car</a></div></header>
 <main>
+<section id="tj"><h2>Meet TJ</h2><div class="bio"><img id="tjpic" class="empty" src="logo.png" alt="TJ, owner of Presidential Autos"><div><h3>TJ, Owner</h3><p class="words" id="bio"></p></div></div></section>
 <section id="sale"><h2>Cars for sale</h2><div class="grid" id="stock" aria-live="polite"><p>Loading…</p></div></section>
+<section id="gallery" hidden><h2>Gallery</h2><div class="gallery" id="shots"></div></section>
 <section id="prices"><h2>Showroom price lists</h2><div class="pick" id="ppick" role="group" aria-label="Price list"></div>
 <label for="pq">Search by maker or car</label><input id="pq" type="search"><table><tbody id="list"></tbody></table><p><button type="button" id="more" style="width:100%">Show more</button></p></section>
 <section id="sell"><h2>Sell us your car</h2><p>See roughly what we pay.</p><div class="pick" id="spick" role="group" aria-label="Dealership"></div>
@@ -50,11 +69,12 @@ footer{text-align:center;padding:24px 16px;color:var(--mute);font-size:.95rem}
 <section id="about"><h2>About us</h2><p class="words" id="abouttext"></p><h2>Contact</h2><p class="words" id="contacttext"></p></section>
 </main>
 <footer>Presidential Autos is a FiveM roleplay business. All cars and prices are in-game.</footer>
+</div></div>
 <datalist id="models"></datalist>
 <script type="module">
 const $=s=>document.querySelector(s),el=(t,a={},...k)=>{const e=document.createElement(t);for(const[n,v]of Object.entries(a))n.startsWith('on')?e[n]=v:e.setAttribute(n,v);e.append(...k);return e};
 const cash=v=>'$'+Number(v).toLocaleString('en-US');
-let lists={PDM:[],Rockford:[]},maker='PDM',dealer='PDM',shown=10,site={about:'Presidential Autos sells quality used cars through PDM and Rockford Imports.',contact:'Visit us at PDM or Rockford Imports.',pct:{PDM:75,Rockford:65}};
+let lists={PDM:[],Rockford:[]},maker='PDM',dealer='PDM',shown=10,site={tagline:'Quality used cars in the city, from PDM to Rockford Imports.',bio:'TJ runs Presidential Autos. More about TJ coming soon.',about:'Presidential Autos sells quality used cars through PDM and Rockford Imports.',contact:'Visit us at PDM or Rockford Imports.',pct:{PDM:75,Rockford:65}};
 const pick=(box,cur,set)=>$(box).replaceChildren(...['PDM','Rockford'].map(n=>el('button',{type:'button',class:n,'aria-pressed':String(cur===n),onclick:()=>set(n)},n)));
 function prices(){
  pick('#ppick',maker,n=>{maker=n;shown=10;prices()});
@@ -65,7 +85,7 @@ function offer(){
  pick('#spick',dealer,n=>{dealer=n;offer()});
  const name=$('#scar').value.trim().toLowerCase(),p=lists[dealer].find(x=>x[1].toLowerCase()===name);
  $('#offer').textContent=p?`We usually pay around ${cash(Math.round(p[2]*site.pct[dealer]/100))} for a ${p[1]} at ${dealer}. The final offer is made in person.`:name?`Not on the ${dealer} list. Try the other dealership, or get in touch.`:''}
-const words=()=>{$('#abouttext').textContent=site.about;$('#contacttext').textContent=site.contact;offer()};
+const words=()=>{$('#tagline').textContent=site.tagline;$('#bio').textContent=site.bio;$('#abouttext').textContent=site.about;$('#contacttext').textContent=site.contact;offer()};
 $('#pq').oninput=()=>{shown=10;prices()};$('#more').onclick=()=>{shown+=25;prices()};$('#scar').oninput=offer;
 words();
 // Price lists load first, so they work even if Firebase cannot be reached
@@ -80,7 +100,11 @@ try{
  onSnapshot(collection(db,'forSale'),s=>{const cars=s.docs.map(d=>d.data()).sort((a,b)=>a.car.localeCompare(b.car));
   if(!cars.length)return none('No cars listed right now. Check back soon.');
   $('#stock').replaceChildren(...cars.map(c=>el('div',{class:'card '+c.d},el('strong',{},c.car),el('b',{},cash(c.price)),'At '+c.d)))},()=>none('Cars for sale could not load. Please try again later.'));
- onSnapshot(doc(db,'public','site'),s=>{if(s.exists()){site={...site,...s.data()};words()}},()=>{});
+ onSnapshot(collection(db,'public'),s=>{const p={};for(const d of s.docs){const v=d.data();if(d.id==='site'){site={...site,...v};words()}else if(String(v.src).startsWith('data:image/'))p[d.id.slice(6)]=v.src}
+  const hero=$('#top');hero.style.backgroundImage=p.hero?`url("${p.hero}")`:'';hero.classList.toggle('photo',!!p.hero);
+  $('#tjpic').src=p.tj||'logo.png';$('#tjpic').classList.toggle('empty',!p.tj);
+  const g=[1,2,3,4,5,6].map(n=>p['g'+n]).filter(Boolean);$('#gallery').hidden=$('#galnav').hidden=!g.length;
+  $('#shots').replaceChildren(...g.map((src,n)=>el('img',{src,alt:'Presidential Autos photo '+(n+1),loading:'lazy'})))},()=>{});
 }catch(e){none('Cars for sale could not load. Please try again later.')}
 </script>
 </body></html>
