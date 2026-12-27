@@ -53,6 +53,9 @@ form.card .go+button{margin-top:10px}
 .biglogo{display:block;width:100%;max-width:360px;margin:0 auto 8px}
 input[type=checkbox]{width:26px;height:26px;min-height:0;vertical-align:middle;margin-right:8px;cursor:pointer}
 textarea{font:inherit;width:100%;border:2px solid var(--line);border-radius:10px;padding:8px 12px}
+.item{margin-bottom:12px}.item .car{margin-bottom:4px}
+.wide{width:100%;margin-top:10px}
+summary{cursor:pointer;padding:12px 0;font-weight:600}
 </style>
 </head>
 <body>
@@ -104,12 +107,13 @@ function form(c,done){
  const f=(label,id,val,extra={})=>[el('label',{for:id},label),el('input',{id,value:val??'',autocomplete:'off',...extra})];
  const err=el('p',{role:'alert'}),hint=el('p',{'aria-live':'polite'});let auto='';
  const show=el('input',{type:'checkbox',id:'show'});show.checked=!!c.show;
- show.onchange=()=>{const ask=fm.querySelector('#ask'),p=(d==='Rockford'?rock:prices).find(x=>x[1].toLowerCase()===fm.querySelector('#car').value.trim().toLowerCase());if(show.checked&&!ask.value&&p)ask.value=p[2]};
+ show.onchange=()=>{askbox.hidden=!show.checked;const ask=fm.querySelector('#ask'),p=(d==='Rockford'?rock:prices).find(x=>x[1].toLowerCase()===fm.querySelector('#car').value.trim().toLowerCase());if(show.checked&&!ask.value&&p)ask.value=p[2]};
+ const askbox=el('div',{},...f('Asking price (the public sees this)','ask',c.ask,{inputmode:'numeric'}));askbox.hidden=!show.checked;
  const fm=el('form',{},el('label',{},'Dealership'),pick,
   ...f('Car','car',c.car,{list:'models'}),...f('Buy price','buy',c.buy,{inputmode:'numeric'}),hint,
   ...(c.id?f('Sell price (or what it was traded for)','sell',c.sell):[]),
-  ...f('Date bought','date',c.date??today(),{type:'date'}),...f('Note','note',c.note),
-  el('label',{for:'show'},show,'Show on the public page as for sale'),...f('Asking price (the public sees this)','ask',c.ask,{inputmode:'numeric'}),
+  el('label',{for:'show'},show,'Put on the floor (the public can see it)'),askbox,
+  el('details',{},el('summary',{},'Date and note (optional)'),...f('Date bought','date',c.date??today(),{type:'date'}),...f('Note','note',c.note)),
   err,el('button',{class:'go',type:'submit'},c.id?'Save changes':'Add car'));
  // New cars only: fill the buy price from the list price, without overwriting a typed figure
  const base=()=>{if(c.id||!fm)return;const car=fm.querySelector('#car'),buy=fm.querySelector('#buy'),p=(d==='Rockford'?rock:prices).find(x=>x[1].toLowerCase()===car.value.trim().toLowerCase());
@@ -135,7 +139,7 @@ function list(box){
  const r=all().filter(c=>!c.old===(view!=='Legacy')&&(fD==='All'||(c.d||'Not chosen')===fD)&&(fS==='All'||status(c)===fS)&&c.car.toLowerCase().includes(q.toLowerCase()));
  box.replaceChildren(el('p',{},r.length+' cars'),...r.slice(0,shown).map(row),r.length>shown?el('button',{type:'button',onclick:()=>{shown+=50;list(box)}},'Show more'):null)}
 function render(){
- $('#nav').replaceChildren(...['Home','Add car','Cars','Summary','Legacy','Prices','Website','Settings'].map(n=>el('button',{type:'button','aria-current':n===view?'page':false,onclick:()=>{view=n;q='';fD=fS='All';shown=50;render()}},n)));
+ $('#nav').replaceChildren(...['Home','Add car','Inventory','On the floor','All cars','Summary','Legacy','Prices','Website','Settings'].map(n=>el('button',{type:'button','aria-current':n===view?'page':false,onclick:()=>{view=n;q='';fD=fS='All';shown=50;render()}},n)));
  const m=$('#main'),cars=all().filter(c=>!c.old);
  if(view==='Home'){
   const card=n=>{const mine=cars.filter(c=>c.d===n),stock=mine.filter(c=>status(c)==='In stock'),t=mine.filter(c=>c.date===today());
@@ -143,10 +147,20 @@ function render(){
    return el('section',{},el('div',{class:'card dealer '+n},el('h2',{},n),el('div',{class:'stats'},stat('In stock',stock.length),stat('Money tied up',cash(sum(stock,c=>num(c.buy)?c.buy:0))),stat('Bought today',t.length),stat('Profit on sold',cash(sum(mine,c=>num(c.buy)&&num(c.sell)?c.sell-c.buy:0))))),
     el('h2',{},'Today at '+n),...(t.length?t.map(row):[el('p',{},'Nothing yet today.')]))};
   const un=cars.filter(c=>!c.d&&status(c)==='In stock').length;
-  m.replaceChildren(el('div',{class:'two'},card('PDM'),card('Rockford')),un?el('button',{type:'button',onclick:()=>{view='Cars';fD='Not chosen';fS='In stock';q='';render()}},un+' unsold cars still need a dealership'):'')
+  m.replaceChildren(el('div',{class:'two'},card('PDM'),card('Rockford')),un?el('button',{type:'button',onclick:()=>{view='All cars';fD='Not chosen';fS='In stock';q='';render()}},un+' unsold cars still need a dealership'):'')
  }else if(view==='Add car'){
-  m.replaceChildren(el('div',{class:'card'},el('h2',{},'Add a car'),form({d:dealer},d=>{dealer=d.d;render();say(d.car+' added to '+d.d+'.')})))
- }else if(view==='Cars'||view==='Legacy'){
+  m.replaceChildren(el('div',{class:'card'},el('h2',{},'Add a car'),form({d:dealer},d=>{dealer=d.d;render();say(d.car+' added to '+d.d+'.')}),
+   el('button',{type:'button',class:'wide',onclick:()=>{dealer='';say('');render()}},'Reset form')))
+ }else if(view==='Inventory'||view==='On the floor'){
+  const floor=view==='On the floor',stock=cars.filter(c=>status(c)==='In stock'&&(!floor||c.show));
+  const item=c=>el('div',{class:'item'},el('button',{class:'car '+(c.d||'none'),type:'button',onclick:()=>edit(c)},el('strong',{},c.car),
+     el('span',{},floor?`Asking ${cash(c.ask)} · Bought ${cash(c.buy)}`:`Bought ${cash(c.buy)}${c.show?' · On the floor at '+cash(c.ask):''}`)),
+    el('button',{type:'button',onclick:()=>c.show?offFloor(c):onFloor(c)},c.show?'Take off floor':'Put on floor'));
+  const group=n=>{const a=stock.filter(c=>(c.d||'')===n);return !n&&!a.length?null:el('section',{},el('h2',{},(n||'Dealership not chosen')+' ('+a.length+')'),...(a.length?a.map(item):[el('p',{},floor?'Nothing on the floor.':'Nothing in stock.')]))};
+  const total=stock.reduce((s,c)=>s+(num(floor?c.ask:c.buy)?(floor?c.ask:c.buy):0),0);
+  m.replaceChildren(el('h2',{},view),el('p',{},floor?`Cars the public can see: ${stock.length}. Asking prices total ${cash(total)}.`:`Cars available: ${stock.length}. ${cash(total)} tied up.`),
+   el('div',{class:'two'},group('PDM'),group('Rockford')),group('')||'')
+ }else if(view==='All cars'||view==='Legacy'){
   const box=el('div'),sel=(label,val,opts,set)=>{const s=el('select',{'aria-label':label,onchange:e=>{set(e.target.value);shown=50;list(box)}},...opts.map(o=>el('option',{},o)));s.value=val;return el('div',{},el('label',{},label),s)};
   m.replaceChildren(el('h2',{},view==='Legacy'?'Legacy cars':'Current cars'),view==='Legacy'?el('p',{},'Older records, kept for reference. They are not counted on the Home page.'):'',el('label',{for:'q'},'Search by car'),el('input',{id:'q',type:'search',value:q,oninput:e=>{q=e.target.value;shown=50;list(box)}}),
    el('div',{class:'two'},sel('Dealership',fD,['All','PDM','Rockford','Not chosen'],v=>fD=v),sel('Status',fS,['All','In stock','Sold','Traded/other'],v=>fS=v)),box);list(box)
@@ -195,6 +209,16 @@ function editPrice(p){
  g.replaceChildren(el('h2',{},p?p[1]:'New car on the '+list+' list'),fm,el('p',{},el('button',{type:'button',onclick:()=>g.close()},'Close'),' ',
   p?el('button',{type:'button',onclick:ev=>{if(!sure){sure=true;ev.target.textContent='Tap again to remove';return}write(p[1],{gone:true})}},'Remove from list'):''));
  g.showModal()}
+const offFloor=async c=>{if(await save(c.id,{car:c.car,d:c.d,show:false})){say(c.car+' is off the floor.');render()}};
+function onFloor(c){
+ if(!c.d){edit(c);return say('Choose a dealership first, then tick Put on the floor.')}
+ const g=$('#dlg'),p=(c.d==='Rockford'?rock:prices).find(x=>x[1].toLowerCase()===c.car.toLowerCase()),err=el('p',{role:'alert'});
+ const input=el('input',{id:'floorask',inputmode:'numeric',autocomplete:'off',value:c.ask||p?.[2]||''});
+ const fm=el('form',{},el('label',{for:'floorask'},'Asking price (the public sees this)'),input,err,el('button',{class:'go',type:'submit'},'Put on the floor'));
+ fm.onsubmit=async e=>{e.preventDefault();const ask=parse(input.value);
+  if(!num(ask)||!(ask>0)){err.textContent='Enter a price in numbers.';return}
+  if(await save(c.id,{car:c.car,d:c.d,sell:'',show:true,ask})){g.close();say(c.car+' is on the floor.');render()}else err.textContent='Not saved. See the message at the top.'};
+ g.replaceChildren(el('h2',{},c.car),fm,el('p',{},el('button',{type:'button',onclick:()=>g.close()},'Close')));g.showModal()}
 // Photos are shrunk in the browser and kept in Firestore, so no paid file storage is needed
 async function shrink(file){
  const img=await createImageBitmap(file,{imageOrientation:'from-image'});
