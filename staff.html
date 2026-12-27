@@ -59,7 +59,7 @@ header a{color:#fff}
 <datalist id="models"></datalist><div hidden></div>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
-import {getAuth,signInWithEmailAndPassword,sendPasswordResetEmail,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 import {getFirestore,collection,doc,setDoc,onSnapshot,writeBatch,deleteDoc} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 import {firebaseConfig} from './config.js';
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
@@ -183,17 +183,14 @@ function signedOut(text){
  inStaff=false;docs={};stops.forEach(f=>f());stops=[];say(text||'');$('#dlg').close();$('#nav').replaceChildren();
  $('#out').hidden=!auth.currentUser;
  if(auth.currentUser){$('#main').replaceChildren();return}
- const email=el('input',{type:'email',id:'em',autocomplete:'username',required:''}),
+ const email=el('input',{type:'text',id:'em',autocomplete:'username',autocapitalize:'none',spellcheck:'false',required:''}),
   pass=el('input',{type:'password',id:'pw',autocomplete:'current-password',required:''});
- const form=el('form',{class:'card'},el('img',{src:'logo.png',alt:'Presidential Autos, quality used cars',class:'biglogo'}),el('h2',{},'Staff log in'),el('label',{for:'em'},'Email'),email,el('label',{for:'pw'},'Password'),pass,
+ const form=el('form',{class:'card'},el('img',{src:'logo.png',alt:'Presidential Autos, quality used cars',class:'biglogo'}),el('h2',{},'Staff log in'),el('label',{for:'em'},'Username'),email,el('label',{for:'pw'},'Password'),pass,
   el('button',{class:'go',type:'submit'},'Log in'),
-  el('button',{type:'button',onclick:async()=>{
-   if(!email.value)return say('Type your email first, then press Forgot password.');
-   try{await sendPasswordResetEmail(auth,email.value.trim())}catch(e){}
-   say('If that email has a login, a reset link is on its way.')}},'Forgot password'));
+  el('p',{},'Forgotten your password? Ask the owner to reset it.'));
  form.onsubmit=async e=>{e.preventDefault();say('Logging in…');
-  try{await signInWithEmailAndPassword(auth,email.value.trim(),pass.value)}
-  catch(e){say('That email and password did not work. Try again.')}};
+  try{const u=email.value.trim().toLowerCase();await signInWithEmailAndPassword(auth,u.includes('@')?u:u+'@staff.example',pass.value)}
+  catch(e){say('That username and password did not work. Try again.')}};
  $('#main').replaceChildren(form)}
 $('#out').onclick=()=>signOut(auth);
 (async()=>{
