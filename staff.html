@@ -76,7 +76,7 @@ let site={tagline:'Quality used cars in the city, from PDM to Rockford Imports.'
 const el=(t,a={},...k)=>{const e=document.createElement(t);for(const[n,v]of Object.entries(a)){if(n.startsWith('on'))e[n]=v;else if(v!==false&&v!=null)e.setAttribute(n,v)}e.append(...k.filter(x=>x!=null));return e};
 // Price changes made on the website sit on top of the starting lists in the .json files
 const merge=(base,changes={})=>{const m=new Map(base.map(p=>[p[1],p]));for(const[car,v]of Object.entries(changes)){if(v.gone)m.delete(car);else m.set(car,[v.m,car,v.p])}return[...m.values()].sort((a,b)=>(a[0]+' '+a[1]).localeCompare(b[0]+' '+b[1]))};
-let base={PDM:[],Rockford:[]},changes={},pq='';
+let base={PDM:[],Rockford:[]},changes={},pq='',listed={};
 const models=()=>$('#models').replaceChildren(...[...new Set([...prices,...rock].map(p=>p[1]))].map(v=>el('option',{value:v})));
 const applyPrices=()=>{prices=merge(base.PDM,changes.PDM);rock=merge(base.Rockford,changes.Rockford);models()};
 const today=()=>{const d=new Date;return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
@@ -159,7 +159,7 @@ function render(){
   const group=n=>{const a=stock.filter(c=>(c.d||'')===n);return !n&&!a.length?null:el('section',{},el('h2',{},(n||'Dealership not chosen')+' ('+a.length+')'),...(a.length?a.map(item):[el('p',{},floor?'Nothing on the floor.':'Nothing in stock.')]))};
   const total=stock.reduce((s,c)=>s+(num(floor?c.ask:c.buy)?(floor?c.ask:c.buy):0),0);
   m.replaceChildren(el('h2',{},view),el('p',{},floor?`Cars the public can see: ${stock.length}. Asking prices total ${cash(total)}.`:`Cars available: ${stock.length}. ${cash(total)} tied up.`),
-   el('div',{class:'two'},group('PDM'),group('Rockford')),group('')||'')
+   el('div',{class:'two'},group('PDM'),group('Rockford')),group('')||'',floor?leftovers(stock):'')
  }else if(view==='All cars'||view==='Legacy'){
   const box=el('div'),sel=(label,val,opts,set)=>{const s=el('select',{'aria-label':label,onchange:e=>{set(e.target.value);shown=50;list(box)}},...opts.map(o=>el('option',{},o)));s.value=val;return el('div',{},el('label',{},label),s)};
   m.replaceChildren(el('h2',{},view==='Legacy'?'Legacy cars':'Current cars'),view==='Legacy'?el('p',{},'Older records, kept for reference. They are not counted on the Home page.'):'',el('label',{for:'q'},'Search by car'),el('input',{id:'q',type:'search',value:q,oninput:e=>{q=e.target.value;shown=50;list(box)}}),
@@ -219,6 +219,11 @@ function onFloor(c){
   if(!num(ask)||!(ask>0)){err.textContent='Enter a price in numbers.';return}
   if(await save(c.id,{car:c.car,d:c.d,sell:'',show:true,ask})){g.close();say(c.car+' is on the floor.');render()}else err.textContent='Not saved. See the message at the top.'};
  g.replaceChildren(el('h2',{},c.car),fm,el('p',{},el('button',{type:'button',onclick:()=>g.close()},'Close')));g.showModal()}
+function leftovers(stock){
+ const ids=new Set(stock.map(c=>c.id)),left=Object.entries(listed).filter(([id])=>!ids.has(id));
+ if(!left.length)return '';
+ return el('section',{class:'card'},el('h2',{},'Still on the public page'),el('p',{},'These have no matching car on the floor. Remove the ones you do not have.'),
+  ...left.map(([id,v])=>el('p',{},`${v.car} · ${v.d} · ${cash(v.price)} `,el('button',{type:'button',onclick:async()=>{try{await deleteDoc(doc(db,'forSale',id));delete listed[id];say(v.car+' removed from the public page.');render()}catch(e){say('Could not remove it. Check your access.')}}},'Remove'))))}
 // Photos are shrunk in the browser and kept in Firestore, so no paid file storage is needed
 async function shrink(file){
  const img=await createImageBitmap(file,{imageOrientation:'from-image'});
@@ -240,7 +245,7 @@ function freshBox(){
  const n=all().filter(c=>!c.old).length;let sure=false;
  return el('div',{class:'card'},el('h2',{},'Start fresh'),el('p',{},n?`Move all ${n} current cars to Legacy, including unsold ones. Nothing is deleted.`:'There are no current cars. New ones you add will show here.'),
   n?el('button',{type:'button',onclick:async ev=>{const b=ev.target;if(!sure){sure=true;b.textContent='Tap again to move them';return}b.disabled=true;
-   try{const ids=all().filter(c=>!c.old).map(c=>c.id);for(let i=0;i<ids.length;i+=400){const w=writeBatch(db);for(const id of ids.slice(i,i+400))w.set(doc(db,'cars',id),{old:1},{merge:true});await w.commit()}
+   try{const ids=all().filter(c=>!c.old).map(c=>c.id);for(let i=0;i<ids.length;i+=200){const w=writeBatch(db);for(const id of ids.slice(i,i+200)){w.set(doc(db,'cars',id),{old:1,show:false},{merge:true});w.delete(doc(db,'forSale',id))}await w.commit()}
     say(ids.length+' cars moved to Legacy.');render()}catch(e){b.disabled=false;say('That did not work. Try again.')}}},'Move current cars to Legacy'):null)}
 // One-time load of the old records from the file kept off GitHub
 function importBox(){
@@ -279,6 +284,7 @@ $('#out').onclick=()=>signOut(auth);
   stops.push(onSnapshot(collection(db,'cars'),s=>{docs=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));
     if(!inStaff){inStaff=true;say('');render()}else refresh()},denied));
   stops.push(onSnapshot(doc(db,'settings','main'),s=>{if(s.exists())pct={...pct,...s.data()}},()=>{}));
+ stops.push(onSnapshot(collection(db,'forSale'),s=>{listed=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));if(inStaff&&view==='On the floor'&&!$('#dlg').open)render()},()=>{}));
  stops.push(onSnapshot(collection(db,'public'),s=>{photos={};changes={};for(const d of s.docs){const v=d.data();if(d.id==='site')site={...site,...v};else if(d.id.startsWith('prices-'))changes[d.id.slice(7)]=v.cars;else photos[d.id.slice(6)]=v.src}applyPrices();if(view==='Prices'&&inStaff&&!$('#dlg').open&&document.activeElement?.id!=='pq')render()},()=>{}));
  });
 })();
