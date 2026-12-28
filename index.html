@@ -52,6 +52,12 @@ footer{text-align:center;padding:24px 16px;color:var(--mute);font-size:.95rem}
 :focus-visible{outline:4px solid #f5a300;outline-offset:2px}
 @media(max-width:759px){.shell{display:block}nav{width:auto;height:auto;position:static;border-right:0;border-bottom:8px solid var(--red);flex-direction:row;flex-wrap:wrap;justify-content:center;padding:6px}nav img{display:none}.bio{grid-template-columns:1fr}}
 .staff{display:inline-block;margin-top:14px;padding:6px 12px;color:var(--mute);font-size:.85rem}
+.lot{background:#fff;border-radius:16px;overflow:hidden;margin-bottom:18px;box-shadow:0 2px 12px #1f235218}
+.lot h3{margin:0;padding:12px 18px;background:var(--c);color:#fff;font-size:1.05rem}
+.lot ul{list-style:none;margin:0;padding:0}
+.lot li{display:flex;justify-content:space-between;gap:12px;padding:14px 18px;border-top:1px solid #e6e8f2}
+.lot li:first-child{border-top:0}
+.lot li b{white-space:nowrap;color:var(--navy)}
 </style>
 </head>
 <body>
@@ -61,7 +67,7 @@ footer{text-align:center;padding:24px 16px;color:var(--mute);font-size:.95rem}
 <header class="hero" id="top"><h1>Presidential Autos</h1><img src="logo.png" alt="Presidential Autos, quality used cars"><p id="tagline"></p><div class="cta"><a href="#sale">See cars for sale</a><a href="#sell">Sell us your car</a></div></header>
 <main>
 <section id="tj"><h2>Meet TJ</h2><div class="bio"><img id="tjpic" class="empty" src="logo.png" alt="TJ, owner of Presidential Autos"><div><h3>TJ, Owner</h3><p class="words" id="bio"></p></div></div></section>
-<section id="sale"><h2>Cars for sale</h2><div class="grid" id="stock" aria-live="polite"><p>Loading…</p></div></section>
+<section id="sale"><h2>Cars for sale</h2><div id="stock" aria-live="polite"><p>Loading…</p></div></section>
 <section id="gallery" hidden><h2>Gallery</h2><div class="gallery" id="shots"></div></section>
 <section id="prices" hidden><h2>Showroom price lists</h2><div class="pick" id="ppick" role="group" aria-label="Price list"></div>
 <label for="pq">Search by maker or car</label><input id="pq" type="search"><table><tbody id="list"></tbody></table><p><button type="button" id="more" style="width:100%">Show more</button></p></section>
@@ -103,7 +109,8 @@ try{
  const db=getFirestore(initializeApp(firebaseConfig));
  onSnapshot(collection(db,'forSale'),s=>{const cars=s.docs.map(d=>d.data()).sort((a,b)=>a.car.localeCompare(b.car));
   if(!cars.length)return none('No cars listed right now. Check back soon.');
-  $('#stock').replaceChildren(...cars.map(c=>el('div',{class:'card '+c.d},el('strong',{},c.car),el('b',{},cash(c.price)),'From '+c.d)))},()=>none('Cars for sale could not load. Please try again later.'));
+  $('#stock').replaceChildren(...['PDM','Rockford'].filter(n=>cars.some(c=>c.d===n)).map(n=>el('div',{class:'lot '+n},el('h3',{},'From '+n),
+   el('ul',{},...cars.filter(c=>c.d===n).map(c=>el('li',{},el('span',{},c.car),el('b',{},cash(c.price))))))))},()=>none('Cars for sale could not load. Please try again later.'));
  onSnapshot(collection(db,'public'),s=>{const p={},c={};for(const d of s.docs){const v=d.data();if(d.id==='site'){site={...site,...v};words()}else if(d.id.startsWith('prices-'))c[d.id.slice(7)]=v.cars;else if(String(v.src).startsWith('data:image/'))p[d.id.slice(6)]=v.src}
   lists={PDM:merge(base.PDM,c.PDM),Rockford:merge(base.Rockford,c.Rockford)};models();prices();offer();
   const hero=$('#top');hero.style.backgroundImage=p.hero?`url("${p.hero}")`:'';hero.classList.toggle('photo',!!p.hero);
